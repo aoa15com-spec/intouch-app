@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#a363aa"><meta charset="UTF-8">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InTouch Messenger Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Outfit', sans-serif; display: flex; height: 100vh; background: #f0f2f5; overflow: hidden; }
+
+        /* SIDEBAR NAVIGATION */
+        .nav-sidebar { width: 60px; background: #f0f2f5; display: flex; flex-direction: column; align-items: center; padding: 20px 0; border-right: 1px solid #ddd; gap: 25px; }
+        .sidebar-icon { cursor: pointer; opacity: 0.6; font-size: 22px; transition: 0.3s; }
+        .sidebar-icon:hover { opacity: 1; color: #a363aa; }
+
+        /* CONTACT PANEL */
+        .contact-panel { width: 350px; background: white; border-right: 1px solid #ddd; display: flex; flex-direction: column; position: relative; }
+        .list-header { padding: 20px; font-size: 22px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+        .add-contact-btn { font-size: 24px; cursor: pointer; color: #a363aa; border: none; background: none; transition: 0.2s; }
+        .add-contact-btn:hover { transform: rotate(90deg); }
+        
+        .search-box { padding: 10px 20px; }
+        .search-box input { width: 100%; padding: 8px; border-radius: 8px; border: none; background: #f0f2f5; outline: none; }
+        .contacts-container { flex: 1; overflow-y: auto; }
+        .contact-item { display: flex; padding: 15px; border-bottom: 1px solid #f9f9f9; cursor: pointer; align-items: center; gap: 15px; transition: 0.2s; position: relative; }
+        .contact-item:hover { background: #f5f6f6; }
+        .contact-item.active-chat { background: #eee; border-left: 4px solid #a363aa; }
+        .avatar { width: 50px; height: 50px; background: #ddd; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; color: white; }
+        .sidebar-call-trigger { position: absolute; right: 15px; background: #a363aa; color: white; border: none; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; display: none; }
+        .contact-item:hover .sidebar-call-trigger { display: block; }
+
+        /* ADD CONTACT MENU OVERLAY */
+        #add-contact-menu {
+            position: absolute; top: 70px; left: 20px; right: 20px;
+            background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            padding: 20px; z-index: 100; display: none; flex-direction: column; gap: 12px; border: 1px solid #eee;
+        }
+        #add-contact-menu input { padding: 10px; border-radius: 8px; border: 1px solid #ddd; outline: none; font-family: inherit; }
+        .menu-actions { display: flex; gap: 10px; }
+        .menu-btn { flex: 1; padding: 10px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; }
+        .save-btn { background: #a363aa; color: white; }
+        .cancel-btn { background: #eee; color: #666; }
+
+        /* CHAT AREA */
+        .chat-area { flex: 1; display: flex; flex-direction: column; position: relative; background: #e5ddd5; }
+        .chat-header { height: 70px; background: #f0f2f5; display: flex; align-items: center; padding: 0 20px; border-bottom: 1px solid #ddd; justify-content: space-between; z-index: 10; }
+        .user-info { display: flex; flex-direction: column; }
+        .user-name { font-weight: 600; font-size: 16px; color: #111b21; }
+        .user-id { font-size: 12px; color: #667781; }
+
+        /* INCOMING CALL BANNER */
+        #incoming-banner {
+            position: absolute; top: 15px; left: 50%; transform: translateX(-50%);
+            background: white; padding: 12px 25px; border-radius: 50px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 200;
+            display: none; align-items: center; gap: 15px; border: 2px solid #a363aa;
+        }
+
+        /* RIGHT SIDEBAR (MEDIA & CALL) */
+        .sidebar-right { width: 320px; background: white; border-left: 1px solid #ddd; display: flex; flex-direction: column; transition: 0.3s; z-index: 50; }
+        .media-tabs { display: flex; background: #f0f2f5; border-bottom: 1px solid #ddd; }
+        .tab-btn { flex: 1; padding: 15px; border: none; background: none; cursor: pointer; font-weight: 600; color: #666; }
+        .tab-btn.active { color: #a363aa; border-bottom: 3px solid #a363aa; }
+        .tab-content { flex: 1; padding: 15px; overflow-y: auto; }
+
+        /* VIDEO CALL CONTAINER */
+        #call-container { display: none; flex-direction: column; padding: 15px; gap: 10px; background: #1e1e1e; height: 100%; }
+        .video-box { width: 100%; border-radius: 10px; background: #000; overflow: hidden; position: relative; height: 280px; }
+        #remoteVideo { height: 100%; width: 100%; object-fit: cover; }
+        #localVideo { height: 80px; width: 110px; object-fit: cover; position: absolute; bottom: 8px; right: 8px; border: 2px solid #a363aa; border-radius: 5px; }
+        .call-tools { display: flex; justify-content: center; gap: 10px; padding-top: 10px; }
+        .end-btn { background: #ff4757; color: white; padding: 12px; border: none; border-radius: 8px; width: 100%; cursor: pointer; font-weight: 600; }
+        .accept-btn { background: #2ed573; color: white; padding: 8px 15px; border: none; border-radius: 20px; cursor: pointer; }
+
+        /* MESSAGES */
+        #messages-display { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background-image: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); }
+        .msg { padding: 8px 12px; border-radius: 8px; max-width: 70%; word-wrap: break-word; font-size: 14.5px; box-shadow: 0 1px 1px rgba(0,0,0,0.1); position: relative; }
+        .sent { align-self: flex-end; background: #d9fdd3; }
+        .received { align-self: flex-start; background: #ffffff; }
+        .msg img { max-width: 100%; border-radius: 5px; margin-top: 5px; display: block; }
+        .doc-block { display: flex; align-items: center; gap: 12px; background: rgba(0,0,0,0.05); padding: 10px; border-radius: 8px; margin-top: 5px; cursor: pointer; border: 1px solid rgba(0,0,0,0.1); font-size: 13px; }
+        audio { width: 220px; height: 40px; margin-top: 5px; }
+        
+        /* BOTTOM BAR */
+        .bottom-bar { background: #f0f2f5; padding: 10px 20px; display: flex; align-items: flex-end; gap: 15px; border-top: 1px solid #ddd; }
+        #chat-input { flex: 1; padding: 10px 15px; border-radius: 20px; border: none; outline: none; resize: none; max-height: 150px; font-family: inherit; font-size: 15px; }
+        .btn { background: none; border: none; font-size: 22px; cursor: pointer; color: #54656f; }
+        
+        #camera-layer { display: none; position: absolute; inset: 0; background: #000; z-index: 100; flex-direction: column; }
+        #webcam-view { width: 100%; height: 85%; object-fit: cover; }
+        .active-mic { color: #ff4757 !important; animation: blink 1s infinite; }
+        .hidden { display: none !important; }
+        @keyframes blink { 50% { opacity: 0.5; } }
+    </style>
+</head>
+<body>
+
+    <div class="nav-sidebar">
+        <div class="sidebar-icon">💬</div>
+        <div class="sidebar-icon" style="margin-top: auto;">⚙️</div>
+    </div>
+
+    <div class="contact-panel">
+        <div class="list-header">
+            InTouch
+            <button class="add-contact-btn" onclick="toggleAddMenu()">⊕</button>
+        </div>
+
+        <div id="add-contact-menu">
+            <h4 style="font-size: 14px; color: #a363aa;">Add New Contact</h4>
+            <input type="text" id="new-contact-name" placeholder="Contact Name">
+            <input type="text" id="new-contact-id" placeholder="User ID">
+            <div class="menu-actions">
+                <button class="menu-btn cancel-btn" onclick="toggleAddMenu()">Cancel</button>
+                <button class="menu-btn save-btn" onclick="addNewContact()">Add</button>
+            </div>
+        </div>
+
+        <div class="search-box"><input type="text" placeholder="Search contacts..."></div>
+        <div class="contacts-container" id="contacts-list"></div>
+    </div>
+
+    <div class="chat-area">
+        <div id="incoming-banner">
+            <span id="caller-id" style="font-weight: 600;">Incoming Call...</span>
+            <button class="accept-btn" onclick="acceptCall()">Accept</button>
+            <button class="btn" style="background:#eee; font-size: 14px; padding: 8px 12px; border-radius: 20px;" onclick="declineCall()">✕</button>
+        </div>
+
+        <div class="chat-header">
+            <div class="user-info">
+                <span class="user-name" id="chat-with-name">Select a Contact</span>
+                <span class="user-id" id="display-id">My ID: ...</span>
+            </div>
+            <button class="btn" onclick="toggleMediaMenu()">📁 Media</button>
+        </div>
+
+        <div id="camera-layer">
+            <video id="webcam-view" autoplay playsinline></video>
+            <div class="cam-controls" style="flex:1; display:flex; justify-content:center; align-items:center; gap:30px; background:white;">
+                <button class="btn" onclick="captureMedia()" style="background:#a363aa; color:white; padding:10px 25px; border-radius:30px; font-size: 16px;">📸 Take Photo</button>
+                <button class="btn" onclick="closeCam()">✕</button>
+            </div>
+        </div>
+
+        <div id="messages-display"></div>
+
+        <div class="bottom-bar">
+            <button class="btn" onclick="document.getElementById('file-up').click()">📎</button>
+            <input type="file" id="file-up" hidden onchange="handleFileUpload(this.files[0])">
+            
+            <button class="btn" onclick="openCam()">📷</button>
+            <textarea id="chat-input" rows="1" placeholder="Type a message" oninput="autoResize(this)"></textarea>
+            <button class="btn" id="mic-btn" onclick="handleVoice()">🎤</button>
+            <button class="btn" id="send-btn" style="color: #a363aa;" onclick="sendMessage()">➤</button>
+        </div>
+    </div>
+
+    <div class="sidebar-right" id="right-sidebar">
+        <div id="media-content-view" class="media-content">
+            <div class="media-tabs">
+                <button class="tab-btn active" onclick="showTab(event, 'cam-tab')">Camera</button>
+                <button class="tab-btn" onclick="showTab(event, 'doc-tab')">Docs</button>
+                <button class="tab-btn" onclick="showTab(event, 'link-tab')">Links</button>
+            </div>
+            <div id="cam-tab" class="tab-content"><div id="gallery-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;"></div></div>
+            <div id="doc-tab" class="tab-content hidden"><div id="doc-list" style="display:flex; flex-direction:column; gap:10px;"></div></div>
+            <div id="link-tab" class="tab-content hidden"><div id="link-list"></div></div>
+        </div>
+
+        <div id="call-container">
+            <div style="color:white; font-size:14px; margin-bottom:10px; font-weight: 600;">In Call with <span id="active-target">...</span></div>
+            <div class="video-box">
+                <video id="remoteVideo" autoplay playsinline></video>
+                <video id="localVideo" autoplay muted playsinline></video>
+            </div>
+            <div class="call-tools">
+                <button class="end-btn" onclick="endCall()">End Call</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io('http://localhost:3000');
+        const myID = localStorage.getItem('my_saved_id') || "User_" + Math.floor(1000 + Math.random() * 9000);
+        localStorage.setItem('my_saved_id', myID);
+        document.getElementById('display-id').textContent = "My ID: " + myID;
+
+        let contacts = JSON.parse(localStorage.getItem('saved_contacts')) || [{name: "Global Chat", id: "GLOBAL"}];
+        let mediaRecorder, audioChunks = [], stream;
+        let localStream, peerConnection, currentCallRoom;
+        const config = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+
+        // --- CONTACT MANAGEMENT ---
+        function renderContacts() {
+            const list = document.getElementById('contacts-list');
+            list.innerHTML = "";
+            contacts.forEach((c) => {
+                const item = document.createElement('div');
+                item.className = 'contact-item';
+                item.onclick = () => selectContact(c, item);
+                item.innerHTML = `
+                    <div class="avatar" style="background:#a363aa">${c.name[0]}</div>
+                    <div style="flex:1"><div style="font-weight:600">${c.name}</div><div style="font-size:12px; color:#666">ID: ${c.id}</div></div>
+                    <button class="sidebar-call-trigger" onclick="event.stopPropagation(); startCall('${c.id}')">📞</button>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function selectContact(contact, element) {
+            document.getElementById('chat-with-name').textContent = contact.name;
+            document.querySelectorAll('.contact-item').forEach(i => i.classList.remove('active-chat'));
+            element.classList.add('active-chat');
+            document.getElementById('messages-display').innerHTML = "";
+        }
+
+        function toggleAddMenu() {
+            const menu = document.getElementById('add-contact-menu');
+            menu.style.display = (menu.style.display === 'flex') ? 'none' : 'flex';
+        }
+
+        function addNewContact() {
+            const name = document.getElementById('new-contact-name').value;
+            const id = document.getElementById('new-contact-id').value;
+            if(!name || !id) return;
+            contacts.push({name, id});
+            localStorage.setItem('saved_contacts', JSON.stringify(contacts));
+            renderContacts();
+            toggleAddMenu();
+            document.getElementById('new-contact-name').value = "";
+            document.getElementById('new-contact-id').value = "";
+        }
+
+        // --- FILE ATTACHMENT LOGIC ---
+        function handleFileUpload(file) {
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            
+            // Add to Chat
+            displayMediaInChat(url, 'file', 'sent', file.name);
+            
+            // Add to Sidebar "Docs" Tab
+            const docItem = document.createElement('div');
+            docItem.className = 'doc-block';
+            docItem.innerHTML = `📄 <strong>${file.name}</strong>`;
+            docItem.onclick = () => window.open(url);
+            document.getElementById('doc-list').prepend(docItem);
+            
+            // Reset input
+            document.getElementById('file-up').value = "";
+        }
+
+        // --- MESSAGING LOGIC ---
+        function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            addMessageBubble(text, 'sent');
+            
+            // Sidebar Links handling
+            if(text.includes("http")) {
+                const linkItem = document.createElement('div');
+                linkItem.style.padding = "5px";
+                linkItem.innerHTML = `🔗 <a href="${text}" target="_blank" style="color:#a363aa; font-size:13px;">${text}</a>`;
+                document.getElementById('link-list').prepend(linkItem);
+            }
+
+            input.value = "";
+            input.style.height = 'auto';
+        }
+
+        function addMessageBubble(text, type) {
+            const d = document.createElement('div');
+            d.className = `msg ${type}`;
+            d.textContent = text;
+            const display = document.getElementById('messages-display');
+            display.appendChild(d);
+            display.scrollTop = display.scrollHeight;
+        }
+
+        function autoResize(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+
+        // --- MEDIA DISPLAY ---
+        function displayMediaInChat(url, type, mode, name = "") {
+            const d = document.createElement('div');
+            d.className = `msg ${mode}`;
+            if (type === 'audio') d.innerHTML = `<audio controls src="${url}"></audio>`;
+            else if (type === 'image') d.innerHTML = `<img src="${url}">`;
+            else if (type === 'file') d.innerHTML = `<div class="doc-block" onclick="window.open('${url}')">📄 <strong>${name}</strong></div>`;
+            
+            const display = document.getElementById('messages-display');
+            display.appendChild(d);
+            display.scrollTop = display.scrollHeight;
+        }
+
+        // --- VOICE RECORDING ---
+        async function handleVoice() {
+            const btn = document.getElementById('mic-btn');
+            try {
+                if (!mediaRecorder || mediaRecorder.state === "inactive") {
+                    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(s);
+                    audioChunks = [];
+                    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                    mediaRecorder.onstop = () => {
+                        const url = URL.createObjectURL(new Blob(audioChunks, { type: 'audio/webm' }));
+                        displayMediaInChat(url, 'audio', 'sent');
+                        s.getTracks().forEach(t => t.stop());
+                    };
+                    mediaRecorder.start();
+                    btn.classList.add('active-mic');
+                } else {
+                    mediaRecorder.stop();
+                    btn.classList.remove('active-mic');
+                }
+            } catch (e) { alert("Mic access denied."); }
+        }
+
+        // --- CAMERA LOGIC ---
+        async function openCam() { 
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true }); 
+                document.getElementById('webcam-view').srcObject = stream; 
+                document.getElementById('camera-layer').style.display = 'flex'; 
+            } catch(e) { alert("Camera access denied."); }
+        }
+        function closeCam() { if(stream) stream.getTracks().forEach(t => t.stop()); document.getElementById('camera-layer').style.display = 'none'; }
+        function captureMedia() {
+            const v = document.getElementById('webcam-view'); const c = document.createElement('canvas');
+            c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+            const dataUrl = c.toDataURL('image/jpeg');
+            displayMediaInChat(dataUrl, 'image', 'sent');
+            
+            // Add to Sidebar Camera tab
+            const img = document.createElement('img'); img.src = dataUrl; img.style.width = '100%'; img.style.borderRadius = "5px";
+            document.getElementById('gallery-grid').prepend(img);
+            
+            closeCam();
+        }
+
+        // --- VIDEO CALLS ---
+        function showCallUI(targetID) {
+            document.getElementById('media-content-view').classList.add('hidden');
+            document.getElementById('call-container').style.display = 'flex';
+            document.getElementById('active-target').innerText = targetID;
+        }
+        function hideCallUI() {
+            document.getElementById('media-content-view').classList.remove('hidden');
+            document.getElementById('call-container').style.display = 'none';
+        }
+        async function startCall(targetID) {
+            currentCallRoom = targetID;
+            showCallUI(targetID);
+            await setupCallMedia();
+            socket.emit("join", currentCallRoom);
+            socket.emit("calling_user", { from: myID, to: targetID });
+        }
+        async function setupCallMedia() {
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                document.getElementById('localVideo').srcObject = localStream;
+            } catch (e) { alert("Camera Access Denied"); }
+        }
+        socket.on("incoming_call", (data) => {
+            currentCallRoom = data.from;
+            document.getElementById('incoming-banner').style.display = 'flex';
+            document.getElementById('caller-id').innerText = "Call from " + data.from;
+        });
+        async function acceptCall() {
+            document.getElementById('incoming-banner').style.display = 'none';
+            showCallUI(currentCallRoom);
+            await setupCallMedia();
+            socket.emit("join", currentCallRoom);
+            initPeerConnection();
+        }
+        function declineCall() { document.getElementById('incoming-banner').style.display = 'none'; }
+        function endCall() {
+            if(localStream) localStream.getTracks().forEach(t => t.stop());
+            if(peerConnection) peerConnection.close();
+            hideCallUI();
+        }
+
+        // --- SIDEBAR UI ---
+        function toggleMediaMenu() { 
+            const m = document.getElementById('right-sidebar'); 
+            m.style.display = (m.style.display === 'none') ? 'flex' : 'none'; 
+        }
+        function showTab(e, id) { 
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.remove('hidden'); 
+            e.currentTarget.classList.add('active');
+        }
+
+        renderContacts();
+    </script>
+</body>
+</html>

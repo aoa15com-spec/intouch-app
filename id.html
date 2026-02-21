@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#a363aa"><meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Permanent 6-Digit ID</title>
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: linear-gradient(#ffdad5, #fff7f9);
+            margin: 0;
+        }
+        .container {
+            text-align: center;
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 350px;
+        }
+        h2 { color: #333; margin-bottom: 10px; }
+        p { color: #666; font-size: 14px; margin-bottom: 20px; }
+        #id-display {
+            font-size: 48px;
+            font-weight: bold;
+            letter-spacing: 8px;
+            color: #a363aa;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Your Unique ID</h2>
+        <p>This is your permanent 6-digit ID! Please remember it for future use.</p>
+        <div id="id-display">------</div>
+        <button onclick="window.location.href='setting.html'" style="display: flex; align-items: center; padding: 15px 30px; font-size: 16px; color: #fff; gap: 10px; background: linear-gradient(270deg, #ff994f, #fa6d86); border-radius: 50px; border: none; cursor: pointer;">Go to Login <img src="assets/arrow_icon.png" alt=""></button>
+    </div>
+
+    <script>
+        function getPersistentID() {
+            const display = document.getElementById('id-display');
+            
+            // 1. Check if an ID is already saved in the browser
+            let savedID = localStorage.getItem('user_id');
+
+            if (savedID) {
+                // 2. If it exists, use it
+                display.textContent = savedID;
+            } else {
+                // 3. If it doesn't exist, generate a new 6-digit number
+                const newID = Math.floor(100000 + Math.random() * 900000);
+                
+                // 4. Save it to localStorage
+                localStorage.setItem('user_id', newID);
+                
+                // 5. Show it
+                display.textContent = newID;
+            }
+        }
+
+        // Run the function as soon as the page loads
+        window.onload = getPersistentID;
+    </script>
+
+</body>
+</html>

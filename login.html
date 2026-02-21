@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#a363aa"><meta charset="UTF-8">
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Get In Touch</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="contact-container">
+        <form action="https://formbold.com/s/3wBQl" method="POST" id="login-form">
+            <div class="contact-left-heading">
+                <h1>GET IN TOUCH</h1>
+                <hr>
+            </div>
+            
+            <input type="email" name="email" id="email" placeholder="Your Email" class="contact-inputs" required>
+            <br><br>
+            <input type="password" name="Passcode" id="passcode" placeholder="Passcode" class="contact-inputs" required>
+            <br><br>
+            
+            <button id="submit-btn" type="submit" style="display: flex; align-items: center; padding: 15px 30px; font-size: 16px; color: #fff; gap: 10px; background: linear-gradient(270deg, #ff994f, #fa6d86); border-radius: 50px; border: none; cursor: pointer;">
+                Submit <img src="assets/arrow_icon.png" alt="">
+            </button>
+            
+            <h6>No account? <a href="register.html">Sign Up</a></h6>
+        </form>
+
+        <div class="contact-right">
+            <img src="assets/right_img.png" alt="contact image">
+        </div>
+    </div>
+
+    <script>
+        const loginForm = document.getElementById('login-form');
+        const submitBtn = document.getElementById('submit-btn');
+
+        loginForm.addEventListener('submit', function(e) {
+            e.preventDefault(); // Prevents page refresh/redirect to FormBold's success page
+
+            // 1. Get the credentials the user JUST typed
+            const inputEmail = document.getElementById('email').value;
+            const inputPasscode = document.getElementById('passcode').value;
+
+            // 2. Get the credentials saved during Registration
+            const storedEmail = localStorage.getItem('reg_email');
+            const storedPasscode = localStorage.getItem('reg_passcode');
+
+            // 3. LOGIC CHECK: Do they match the registered data?
+            if (inputEmail === storedEmail && inputPasscode === storedPasscode) {
+                
+                // Visual feedback
+                submitBtn.disabled = true;
+                submitBtn.style.opacity = "0.7";
+                submitBtn.innerText = "Verifying..."; 
+
+                const formData = new FormData(loginForm);
+
+                // 4. AJAX request to send data to FormBold in the background
+                fetch(loginForm.action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                })
+                .then(response => {
+                    // Redirect to mainscreen.html regardless of server response for smoother UX
+                    window.location.href = 'mainscreen.html';
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    // Fallback redirect so user isn't stuck
+                    window.location.href = 'mainscreen.html';
+                });
+
+            } else {
+                // No match! Stop the login
+                alert("Invalid Email or Passcode. Please try again or Sign Up.");
+                loginForm.reset();
+            }
+        });
+    </script>
+</body>
+</html>

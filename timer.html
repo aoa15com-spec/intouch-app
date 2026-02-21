@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2 Hour Timer</title>
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: linear-gradient(#ffdad5, #fff7f9);
+            margin: 0;
+        }
+        .timer-container {
+            text-align: center;
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        #display {
+            font-size: 64px;
+            font-weight: 600;
+            color: #a363aa;
+            margin-bottom: 25px;
+        }
+        button {
+            padding: 15px 40px;
+            font-size: 18px;
+            background: linear-gradient(270deg, #ff994f, #fa6d86);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="timer-container">
+        <p>Wait until the timer is done and your account is activated.</p>
+        <div id="display">02:00:00</div>
+        <button id="startBtn">Start Session</button>
+    </div>
+
+    <script>
+        let timeLeft = 2 * 60 * 60; // 2 hours in seconds
+        let timerInterval;
+
+        const display = document.getElementById('display');
+        const startBtn = document.getElementById('startBtn');
+
+        function updateDisplay() {
+            let h = Math.floor(timeLeft / 3600);
+            let m = Math.floor((timeLeft % 3600) / 60);
+            let s = timeLeft % 60;
+
+            display.textContent = 
+                (h < 10 ? "0" + h : h) + ":" + 
+                (m < 10 ? "0" + m : m) + ":" + 
+                (s < 10 ? "0" + s : s);
+        }
+
+        startBtn.addEventListener('click', () => {
+            startBtn.disabled = true;
+
+            timerInterval = setInterval(() => {
+                if (timeLeft > 0) {
+                    timeLeft--;
+                    updateDisplay();
+                } else {
+                    // 1. Stop the interval timer
+                    clearInterval(timerInterval);
+                    
+                    // 2. Redirect to mainscreen.html
+                    window.location.href = "mainscreen.html"; 
+                }
+            }, 1000);
+        });
+    </script>
+
+</body>
+</html>
